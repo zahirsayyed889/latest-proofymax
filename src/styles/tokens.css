@@ -1,0 +1,69 @@
+:root {
+  /* Warm Projection-Booth Obsidian & 35mm Ivory Palette (Zero AI-Slop Neon) */
+  --bg: #090807;
+  --surface-1: #11100e;
+  --surface-2: #181613;
+  --surface-3: #211e1a;
+  --surface-hover: #292520;
+
+  --ink: #f6f2e9;
+  --ink-2: #cbc5b9;
+  --ink-3: #8d867b;
+  --ink-4: #5c574f;
+
+  --line: rgba(246, 242, 233, 0.085);
+  --line-strong: rgba(246, 242, 233, 0.2);
+
+  --accent: #ff4d2d;
+  --accent-soft: rgba(255, 77, 45, 0.16);
+  --accent-glow: rgba(255, 77, 45, 0.36);
+  --brass: #e3b341;
+  --gold: #e3b341;
+  --ok: #2ec492;
+
+  /* Editorial Cinema Typography Pairing */
+  --font-display: 'Bebas Neue', 'Plus Jakarta Sans', sans-serif;
+  --font-editorial: 'Newsreader', Georgia, serif;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-pill: 9999px;
+
+  --dock-h: 60px;
+  --pad-x: clamp(16px, 3.8vw, 52px);
+}
+
+body.oled {
+  --bg: #000000;
+  --surface-1: #060505;
+  --surface-2: #0c0b0a;
+  --surface-3: #141210;
+}
+
+body.compact {
+  --pad-x: clamp(14px, 2.5vw, 34px);
+}
+
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

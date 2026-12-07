@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background -->
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0a0a0c"/>
+      <stop offset="100%" style="stop-color:#0f0f16"/>
+    </linearGradient>
+    <!-- Hexagon fill gradient -->
+    <linearGradient id="hex-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   style="stop-color:#3b82f6"/>
+      <stop offset="35%"  style="stop-color:#8b5cf6"/>
+      <stop offset="70%"  style="stop-color:#ec4899"/>
+      <stop offset="100%" style="stop-color:#f59e0b"/>
+    </linearGradient>
+    <!-- Glow filter -->
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <!-- Inner shadow on hexagon -->
+    <filter id="inner-glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="blur" in2="SourceGraphic" operator="in" result="inner"/>
+      <feMerge>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="inner"/>
+      </feMerge>
+    </filter>
+    <!-- Clip for hexagon -->
+    <clipPath id="hex-clip">
+      <polygon points="256,68 382,136 382,376 256,444 130,376 130,136"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background square -->
+  <rect width="512" height="512" rx="80" fill="url(#bg-grad)"/>
+
+  <!-- Soft ambient glow behind hex -->
+  <ellipse cx="256" cy="256" rx="145" ry="145"
+    fill="none"
+    stroke="url(#hex-grad)"
+    stroke-width="60"
+    opacity="0.12"
+    filter="url(#glow)"/>
+
+  <!-- Hexagon border glow (slightly larger) -->
+  <polygon
+    points="256,58 392,131 392,381 256,454 120,381 120,131"
+    fill="none"
+    stroke="url(#hex-grad)"
+    stroke-width="3"
+    opacity="0.5"
+    filter="url(#glow)"/>
+
+  <!-- Hexagon main shape -->
+  <polygon
+    points="256,68 382,136 382,376 256,444 130,376 130,136"
+    fill="url(#hex-grad)"
+    filter="url(#inner-glow)"/>
+
+  <!-- Dark overlay inside hex for depth -->
+  <polygon
+    points="256,68 382,136 382,376 256,444 130,376 130,136"
+    fill="rgba(0,0,0,0.28)"/>
+
+  <!-- White play triangle — centered, slightly right-offset for optical balance -->
+  <polygon
+    points="210,186 210,326 346,256"
+    fill="#ffffff"
+    opacity="0.97"/>
+
+  <!-- Subtle top-edge shine on hex -->
+  <polygon
+    points="256,68 382,136 382,160 256,92 130,160 130,136"
+    fill="rgba(255,255,255,0.12)"/>
+</svg>

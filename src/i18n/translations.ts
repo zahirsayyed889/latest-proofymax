@@ -1,0 +1,373 @@
+import type { LangCode } from '../types/media';
+
+export const LANGS: Record<LangCode, { code: string; label: string; flag: string }> = {
+  en: { code: 'en-US', label: 'English', flag: 'EN' },
+  hi: { code: 'hi-IN', label: 'हिन्दी', flag: 'हि' },
+  mr: { code: 'mr-IN', label: 'मराठी', flag: 'म' },
+  ko: { code: 'ko-KR', label: '한국어', flag: '한' },
+  ja: { code: 'ja-JP', label: '日本語', flag: '日' },
+};
+
+export type TranslationDict = {
+  home: string;
+  movies: string;
+  tvShows: string;
+  browse: string;
+  myList: string;
+  search: string;
+  trending: string;
+  popularMovies: string;
+  popularTV: string;
+  topRated: string;
+  anime: string;
+  bollywood: string;
+  marathiCinema: string;
+  top10: string;
+  continueWatching: string;
+  becauseYouWatched: string;
+  browseGenre: string;
+  play: string;
+  moreInfo: string;
+  trailer: string;
+  share: string;
+  cinema: string;
+  close: string;
+  nowPlaying: string;
+  server: string;
+  switchHint: string;
+  season: string;
+  episode: string;
+  searchPlaceholder: string;
+  searchResults: string;
+  noResults: string;
+  filter: string;
+  year: string;
+  rating: string;
+  genre: string;
+  language: string;
+  type: string;
+  all: string;
+  apply: string;
+  clear: string;
+  notifications: string;
+  noNotifications: string;
+  newEpisode: string;
+  airedOn: string;
+  emptyList: string;
+  emptyListSub: string;
+  emptyCW: string;
+  emptyCWSub: string;
+  episodes: string;
+  overview: string;
+  cast: string;
+  reviews: string;
+  similar: string;
+  boxOffice: string;
+  keywords: string;
+  budget: string;
+  worldwide: string;
+  profit: string;
+};
+
+export const I18N: Record<LangCode, TranslationDict> = {
+  en: {
+    home: 'Home',
+    movies: 'Movies',
+    tvShows: 'TV Shows',
+    browse: 'Browse',
+    myList: 'My List',
+    search: 'Search',
+    trending: 'Trending Now',
+    popularMovies: 'Popular Movies',
+    popularTV: 'Popular TV Shows',
+    topRated: 'Top Rated',
+    anime: 'Popular Anime',
+    bollywood: 'Bollywood & Indian',
+    marathiCinema: 'Marathi Cinema',
+    top10: 'Top 10 This Week',
+    continueWatching: 'Continue Watching',
+    becauseYouWatched: 'Because You Watched',
+    browseGenre: 'Browse by Genre',
+    play: 'Play',
+    moreInfo: 'More Info',
+    trailer: 'Trailer',
+    share: 'Share',
+    cinema: 'Cinema',
+    close: 'Close',
+    nowPlaying: 'Now Playing',
+    server: 'Server',
+    switchHint: "Switch if one doesn't load",
+    season: 'Season',
+    episode: 'Episode',
+    searchPlaceholder: 'Titles, actors, genres...',
+    searchResults: 'Search Results',
+    noResults: 'No results for',
+    filter: 'Filters',
+    year: 'Year',
+    rating: 'Rating',
+    genre: 'Genre',
+    language: 'Language',
+    type: 'Type',
+    all: 'All',
+    apply: 'Apply',
+    clear: 'Clear',
+    notifications: 'Notifications',
+    noNotifications: 'No new episode alerts',
+    newEpisode: 'New episode',
+    airedOn: 'Aired on',
+    emptyList: 'Your list is empty',
+    emptyListSub: 'Tap + on any title to save it here.',
+    emptyCW: 'Nothing watched yet',
+    emptyCWSub: 'Start watching any movie or show to track progress here.',
+    episodes: 'Episodes',
+    overview: 'Overview',
+    cast: 'Cast & Crew',
+    reviews: 'Reviews',
+    similar: 'More Like This',
+    boxOffice: 'Box Office',
+    keywords: 'Keywords',
+    budget: 'Budget',
+    worldwide: 'Worldwide',
+    profit: 'Profit',
+  },
+  hi: {
+    home: 'होम',
+    movies: 'फिल्में',
+    tvShows: 'टीवी शो',
+    browse: 'ब्राउज़',
+    myList: 'मेरी सूची',
+    search: 'खोजें',
+    trending: 'अभी ट्रेंडिंग',
+    popularMovies: 'लोकप्रिय फिल्में',
+    popularTV: 'लोकप्रिय टीवी शो',
+    topRated: 'टॉप रेटेड',
+    anime: 'लोकप्रिय एनीमे',
+    bollywood: 'बॉलीवुड और भारतीय',
+    marathiCinema: 'मराठी सिनेमा',
+    top10: 'इस हफ्ते टॉप 10',
+    continueWatching: 'देखना जारी रखें',
+    becauseYouWatched: 'क्योंकि आपने देखा',
+    browseGenre: 'शैली के अनुसार ब्राउज़ करें',
+    play: 'चलाएं',
+    moreInfo: 'और जानें',
+    trailer: 'ट्रेलर',
+    share: 'शेयर',
+    cinema: 'सिनेमा',
+    close: 'बंद',
+    nowPlaying: 'अभी चल रहा है',
+    server: 'सर्वर',
+    switchHint: 'काम न करे तो बदलें',
+    season: 'सीज़न',
+    episode: 'एपिसोड',
+    searchPlaceholder: 'फिल्में, कलाकार, शैली...',
+    searchResults: 'खोज परिणाम',
+    noResults: 'कोई परिणाम नहीं',
+    filter: 'फ़िल्टर',
+    year: 'साल',
+    rating: 'रेटिंग',
+    genre: 'शैली',
+    language: 'भाषा',
+    type: 'प्रकार',
+    all: 'सभी',
+    apply: 'लागू करें',
+    clear: 'साफ़ करें',
+    notifications: 'सूचनाएं',
+    noNotifications: 'कोई नई सूचना नहीं',
+    newEpisode: 'नया एपिसोड',
+    airedOn: 'प्रसारित',
+    emptyList: 'आपकी सूची खाली है',
+    emptyListSub: 'किसी भी शीर्षक पर + दबाएं।',
+    emptyCW: 'अभी तक कुछ नहीं',
+    emptyCWSub: 'देखना शुरू करें।',
+    episodes: 'एपिसोड',
+    overview: 'सारांश',
+    cast: 'कलाकार',
+    reviews: 'समीक्षाएं',
+    similar: 'इसके जैसा',
+    boxOffice: 'बॉक्स ऑफिस',
+    keywords: 'कीवर्ड',
+    budget: 'बजट',
+    worldwide: 'वर्ल्डवाइड',
+    profit: 'मुनाफा',
+  },
+  mr: {
+    home: 'मुख्यपृष्ठ',
+    movies: 'चित्रपट',
+    tvShows: 'मालिका',
+    browse: 'ब्राउझ',
+    myList: 'माझी यादी',
+    search: 'शोधा',
+    trending: 'ट्रेंडिंग',
+    popularMovies: 'लोकप्रिय चित्रपट',
+    popularTV: 'लोकप्रिय मालिका',
+    topRated: 'टॉप रेटेड',
+    anime: 'लोकप्रिय अ‍ॅनिमे',
+    bollywood: 'बॉलीवुड आणि भारतीय',
+    marathiCinema: 'मराठी सिनेमा',
+    top10: 'या आठवड्यातील टॉप 10',
+    continueWatching: 'पाहणे सुरू ठेवा',
+    becauseYouWatched: 'तुम्ही पाहिल्यामुळे',
+    browseGenre: 'प्रकारानुसार ब्राउझ करा',
+    play: 'प्ले',
+    moreInfo: 'अधिक माहिती',
+    trailer: 'ट्रेलर',
+    share: 'शेअर',
+    cinema: 'सिनेमा',
+    close: 'बंद',
+    nowPlaying: 'आता सुरू आहे',
+    server: 'सर्व्हर',
+    switchHint: 'काम नसेल तर बदला',
+    season: 'सीझन',
+    episode: 'भाग',
+    searchPlaceholder: 'चित्रपट, लोक, प्रकार...',
+    searchResults: 'शोध निकाल',
+    noResults: 'निकाल नाही',
+    filter: 'फिल्टर',
+    year: 'वर्ष',
+    rating: 'रेटिंग',
+    genre: 'प्रकार',
+    language: 'भाषा',
+    type: 'प्रकार',
+    all: 'सर्व',
+    apply: 'लागू करा',
+    clear: 'साफ करा',
+    notifications: 'सूचना',
+    noNotifications: 'नवीन सूचना नाहीत',
+    newEpisode: 'नवा भाग',
+    airedOn: 'प्रसारित',
+    emptyList: 'यादी रिकामी आहे',
+    emptyListSub: 'कोणत्याही शीर्षकावर + दाबा.',
+    emptyCW: 'अजून काहीही नाही',
+    emptyCWSub: 'पाहणे सुरू करा.',
+    episodes: 'भाग',
+    overview: 'सारांश',
+    cast: 'कलाकार',
+    reviews: 'पुनरावलोकने',
+    similar: 'यासारखे',
+    boxOffice: 'बॉक्स ऑफिस',
+    keywords: 'कीवर्ड',
+    budget: 'बजेट',
+    worldwide: 'जगभर',
+    profit: 'नफा',
+  },
+  ko: {
+    home: '홈',
+    movies: '영화',
+    tvShows: 'TV 프로그램',
+    browse: '탐색',
+    myList: '내 리스트',
+    search: '검색',
+    trending: '지금 인기',
+    popularMovies: '인기 영화',
+    popularTV: '인기 TV 프로그램',
+    topRated: '최고 평점',
+    anime: '인기 애니메이션',
+    bollywood: '볼리우드 & 인도',
+    marathiCinema: '마라티 시네마',
+    top10: '이번 주 Top 10',
+    continueWatching: '이어서 보기',
+    becauseYouWatched: '시청한 작품 기반 추천',
+    browseGenre: '장르별 찾기',
+    play: '재생',
+    moreInfo: '상세 정보',
+    trailer: '예고편',
+    share: '공유',
+    cinema: '시네마',
+    close: '닫기',
+    nowPlaying: '지금 재생 중',
+    server: '서버',
+    switchHint: '안 되면 바꿔보세요',
+    season: '시즌',
+    episode: '에피소드',
+    searchPlaceholder: '제목, 인물, 장르...',
+    searchResults: '검색 결과',
+    noResults: '결과 없음',
+    filter: '필터',
+    year: '연도',
+    rating: '평점',
+    genre: '장르',
+    language: '언어',
+    type: '유형',
+    all: '전체',
+    apply: '적용',
+    clear: '초기화',
+    notifications: '알림',
+    noNotifications: '새 알림 없음',
+    newEpisode: '새 에피소드',
+    airedOn: '방영일',
+    emptyList: '리스트가 비어있어요',
+    emptyListSub: '+ 버튼으로 추가하세요.',
+    emptyCW: '아직 없어요',
+    emptyCWSub: '시청을 시작하세요.',
+    episodes: '에피소드',
+    overview: '줄거리',
+    cast: '출연진',
+    reviews: '리뷰',
+    similar: '비슷한 작품',
+    boxOffice: '흥행',
+    keywords: '키워드',
+    budget: '제작비',
+    worldwide: '전 세계',
+    profit: '수익',
+  },
+  ja: {
+    home: 'ホーム',
+    movies: '映画',
+    tvShows: 'テレビ番組',
+    browse: '探す',
+    myList: 'マイリスト',
+    search: '検索',
+    trending: '今のトレンド',
+    popularMovies: '人気の映画',
+    popularTV: '人気のテレビ番組',
+    topRated: '高評価',
+    anime: '人気アニメ',
+    bollywood: 'ボリウッド＆インド',
+    marathiCinema: 'マラーティー映画',
+    top10: '今週のトップ10',
+    continueWatching: '視聴を続ける',
+    becauseYouWatched: '視聴履歴に基づくおすすめ',
+    browseGenre: 'ジャンルで探す',
+    play: '再生',
+    moreInfo: '詳細',
+    trailer: '予告編',
+    share: '共有',
+    cinema: 'シネマ',
+    close: '閉じる',
+    nowPlaying: '再生中',
+    server: 'サーバー',
+    switchHint: '動かない場合は切り替え',
+    season: 'シーズン',
+    episode: 'エピソード',
+    searchPlaceholder: 'タイトル、人物、ジャンル...',
+    searchResults: '検索結果',
+    noResults: '結果なし',
+    filter: 'フィルター',
+    year: '年',
+    rating: '評価',
+    genre: 'ジャンル',
+    language: '言語',
+    type: 'タイプ',
+    all: 'すべて',
+    apply: '適用',
+    clear: 'クリア',
+    notifications: '通知',
+    noNotifications: '新しい通知なし',
+    newEpisode: '新エピソード',
+    airedOn: '放送日',
+    emptyList: 'リストは空です',
+    emptyListSub: '+ボタンで追加してください。',
+    emptyCW: 'まだありません',
+    emptyCWSub: '視聴を開始してください。',
+    episodes: 'エピソード',
+    overview: 'あらすじ',
+    cast: 'キャスト',
+    reviews: 'レビュー',
+    similar: '似た作品',
+    boxOffice: '興行収入',
+    keywords: 'キーワード',
+    budget: '製作費',
+    worldwide: '全世界',
+    profit: '利益',
+  },
+};
