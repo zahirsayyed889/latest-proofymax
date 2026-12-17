@@ -272,24 +272,24 @@ export function buildServerEmbedUrl(
   switch (srv) {
     case 'bingr':
       return isMovie
-        ? `https://bingr.one/watch/movie/${id}`
-        : `https://bingr.one/watch/tv/${id}/${season}/${episode}`;
+        ? `https://vidly.pro/movie/${id}?color=${cleanAccent}`
+        : `https://vidly.pro/tv/${id}/${season}/${episode}?color=${cleanAccent}`;
     case 'vidlink':
       return isMovie
         ? `https://vidlink.pro/movie/${id}?primaryColor=${cleanAccent}`
         : `https://vidlink.pro/tv/${id}/${season}/${episode}?primaryColor=${cleanAccent}`;
     case 'peachify':
       return isMovie
-        ? `https://peachify.top/embed/movie/${id}?autoplay=false&redirect=false`
-        : `https://peachify.top/embed/tv/${id}/${season}/${episode}?autoplay=false&redirect=false`;
+        ? `https://peachify.net/embed/movie/${id}?autoplay=false&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`
+        : `https://peachify.net/embed/tv/${id}/${season}/${episode}?autoplay=false&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`;
     case 'peachdub':
       return isMovie
-        ? `https://peachify.top/embed/movie/${id}?autoplay=false&dub=hindi&redirect=false`
-        : `https://peachify.top/embed/tv/${id}/${season}/${episode}?autoplay=false&dub=hindi&redirect=false`;
+        ? `https://peachify.net/embed/movie/${id}?autoplay=false&dub=hindi&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`
+        : `https://peachify.net/embed/tv/${id}/${season}/${episode}?autoplay=false&dub=hindi&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`;
     case 'vidfast':
       return isMovie
-        ? `https://vidfast.pro/movie/${id}?autoPlay=true`
-        : `https://vidfast.pro/tv/${id}/${season}/${episode}?autoPlay=true`;
+        ? `https://player.vidfast.vc/movie/${id}?autoPlay=true&theme=${cleanAccent}`
+        : `https://player.vidfast.vc/tv/${id}/${season}/${episode}?autoPlay=true&theme=${cleanAccent}`;
     case 'vidsrcme':
     default:
       return isMovie
