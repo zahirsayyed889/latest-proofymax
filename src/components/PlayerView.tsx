@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
   Info,
+  LayoutGrid,
+  List,
   Maximize2,
   Minimize2,
   Monitor,
   Moon,
   Plus,
   RefreshCw,
+  Search,
   Share2,
   ShieldAlert,
   Sun,
@@ -36,7 +40,9 @@ import type {
   MediaType,
   SeasonDetails,
   ServerId,
+  WatchlistItem,
 } from '../types/media';
+import { MediaRow } from './MediaRow';
 
 interface PlayerViewProps {
   id: number;
@@ -44,12 +50,19 @@ interface PlayerViewProps {
   initialSeason: number;
   initialEpisode: number;
   initialServer: ServerId;
+  initialElapsedSeconds?: number;
+  watchlist: WatchlistItem[];
   lang: LangCode;
   accentHex?: string;
   adShieldDismissed: boolean;
   isSaved: (id: number, type: MediaType) => boolean;
   onDismissAdShield: () => void;
   onBack: () => void;
+  onPlay: (
+    id: number,
+    type: MediaType,
+    opts?: { season?: number; episode?: number; server?: ServerId }
+  ) => void;
   onOpenDetails: (id: number, type: MediaType) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   onShare: (title: string, id: number, type: MediaType) => void;
@@ -63,12 +76,15 @@ export function PlayerView({
   initialSeason,
   initialEpisode,
   initialServer,
+  initialElapsedSeconds = 0,
+  watchlist,
   lang,
-  accentHex = '#FF4D2D',
+  accentHex = '#F4F4F5',
   adShieldDismissed,
   isSaved,
   onDismissAdShield,
   onBack,
+  onPlay,
   onOpenDetails,
   onToggleWatchlist,
   onShare,
@@ -77,13 +93,18 @@ export function PlayerView({
 }: PlayerViewProps) {
   const dict = I18N[lang];
   const stageRef = useRef<HTMLDivElement>(null);
+  const hasLiveProgressRef = useRef(false);
+  const lastLiveCommitRef = useRef(0);
 
   const [server, setServer] = useState<ServerId>(initialServer);
   const [season, setSeason] = useState(Math.max(1, initialSeason));
   const [episode, setEpisode] = useState(Math.max(1, initialEpisode));
+  const [resumeSeconds, setResumeSeconds] = useState(Math.max(0, Math.floor(initialElapsedSeconds)));
   const [reloadNonce, setReloadNonce] = useState(0);
   const [cinemaMode, setCinemaMode] = useState(false);
   const [lightsDimmed, setLightsDimmed] = useState(false);
+  const [episodeQuery, setEpisodeQuery] = useState('');
+  const [episodeLayout, setEpisodeLayout] = useState<'grid' | 'list'>('grid');
 
   const [details, setDetails] = useState<MediaDetails | null>(null);
   const [seasonData, setSeasonData] = useState<SeasonDetails | null>(null);
@@ -93,6 +114,10 @@ export function PlayerView({
     setSeason(Math.max(1, initialSeason));
     setEpisode(Math.max(1, initialEpisode));
     setServer(initialServer);
+    setResumeSeconds(Math.max(0, Math.floor(initialElapsedSeconds)));
+    setEpisodeQuery('');
+    hasLiveProgressRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, type, initialSeason, initialEpisode, initialServer]);
 
   useEffect(() => {
@@ -131,8 +156,13 @@ export function PlayerView({
 
   useEffect(() => {
     if (!details) return;
-    let elapsed = 45;
-    const commit = (secs: number) => {
+    hasLiveProgressRef.current = false;
+    let elapsed = Math.max(45, resumeSeconds);
+    const commit = (secs: number, durationSecs?: number) => {
+      const runtimeMins =
+        durationSecs && durationSecs > 60
+          ? Math.round(durationSecs / 60)
+          : details.runtime || seasonData?.episodes?.[episode - 1]?.runtime;
       onSaveProgress({
         id,
         type,
@@ -143,18 +173,60 @@ export function PlayerView({
         season,
         episode,
         server,
-        elapsedSeconds: secs,
-        runtimeMinutes: details.runtime || seasonData?.episodes?.[episode - 1]?.runtime,
+        elapsedSeconds: Math.max(0, Math.floor(secs)),
+        runtimeMinutes: runtimeMins,
       });
     };
 
     commit(elapsed);
     const timer = window.setInterval(() => {
+      if (hasLiveProgressRef.current) return;
       elapsed += 15;
       commit(elapsed);
     }, 15000);
 
-    return () => window.clearInterval(timer);
+    const onPlayerMessage = (e: MessageEvent) => {
+      const msg = e.data as {
+        type?: string;
+        data?: {
+          currentTime?: number;
+          duration?: number;
+          watched?: number;
+          event?: string;
+        };
+      } | null;
+      if (!msg || typeof msg !== 'object') return;
+      if (
+        msg.type !== 'VIDLY_PLAYER_EVENT' &&
+        msg.type !== 'SYNC_HISTORY' &&
+        msg.type !== 'PLAYER_EVENT'
+      ) {
+        return;
+      }
+      const d = msg.data;
+      if (!d || typeof d !== 'object') return;
+      const secs =
+        typeof d.currentTime === 'number'
+          ? d.currentTime
+          : typeof d.watched === 'number'
+          ? d.watched
+          : null;
+      if (secs === null || !Number.isFinite(secs) || secs < 1) return;
+      hasLiveProgressRef.current = true;
+      const now = Date.now();
+      if (now - lastLiveCommitRef.current < 4000 && d.event !== 'pause' && d.event !== 'ended') {
+        return;
+      }
+      lastLiveCommitRef.current = now;
+      commit(secs, typeof d.duration === 'number' ? d.duration : undefined);
+    };
+
+    window.addEventListener('message', onPlayerMessage);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('message', onPlayerMessage);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, type, season, episode, server, details?.id]);
 
@@ -199,13 +271,28 @@ export function PlayerView({
   };
 
   const title = details ? getTitle(details) : `Title #${id}`;
-  const embedBaseUrl = buildServerEmbedUrl(server, type, id, season, episode, accentHex);
+  const embedBaseUrl = buildServerEmbedUrl(server, type, id, season, episode, accentHex, resumeSeconds);
   const embedSrc =
     reloadNonce > 0
       ? `${embedBaseUrl}${embedBaseUrl.includes('?') ? '&' : '?'}r=${reloadNonce}`
       : embedBaseUrl;
 
   const episodes = seasonData?.episodes || [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const filteredEpisodes = useMemo(() => {
+    const q = episodeQuery.trim().toLowerCase();
+    if (!q) return episodes;
+    return episodes.filter(
+      (ep) =>
+        ep.name.toLowerCase().includes(q) ||
+        (ep.overview || '').toLowerCase().includes(q) ||
+        String(ep.episode_number).includes(q)
+    );
+  }, [episodes, episodeQuery]);
+  const similarItems = useMemo(
+    () => (details?.similar?.results || []).slice(0, 14),
+    [details?.similar?.results]
+  );
   const validSeasons = (details?.seasons || []).filter((s) => s.season_number > 0);
   const saved = isSaved(id, type);
   const bgUrl = details?.backdrop_path ? backdropUrl(details.backdrop_path, 'w1280') : '';
@@ -213,6 +300,8 @@ export function PlayerView({
   const selectEpisode = (nextSeason: number, nextEpisode: number) => {
     setSeason(nextSeason);
     setEpisode(nextEpisode);
+    setResumeSeconds(0);
+    hasLiveProgressRef.current = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -227,53 +316,94 @@ export function PlayerView({
       )}
       {lightsDimmed && <div className="lights-dim-scrim" aria-hidden="true" />}
 
-      {/* Player Header */}
-      <div
-        className="player-pad"
-        style={{
-          position: 'relative',
-          zIndex: 6,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button type="button" className="cta-secondary" style={{ minHeight: 40, padding: '0 16px' }} onClick={onBack}>
-            <ArrowLeft size={16} />
+      {/* Player Header — macOS Floating Dynamic Capsule */}
+      <div className="player-dynamic-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
+          <button type="button" className="cta-secondary" style={{ minHeight: 36, padding: '0 14px', fontSize: '0.84rem' }} onClick={onBack}>
+            <ArrowLeft size={15} />
             <span>Back</span>
           </button>
 
-          <div>
-            <div
+          <button
+            type="button"
+            className="brand-shimmer"
+            style={{ fontSize: '1.08rem', padding: '0 2px', flexShrink: 0 }}
+            onClick={onBack}
+            aria-label="ProofyMax Home"
+          >
+            PROOFYMAX
+          </button>
+
+          <span
+            aria-hidden="true"
+            style={{
+              width: 1,
+              height: 18,
+              background: 'rgba(255, 255, 255, 0.16)',
+              flexShrink: 0,
+            }}
+          />
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              minWidth: 0,
+            }}
+          >
+            <span
+              aria-hidden="true"
               style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.7rem',
-                letterSpacing: '0.12em',
-                color: 'var(--brass)',
-                textTransform: 'uppercase',
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: 'var(--ok)',
+                boxShadow: '0 0 8px rgba(52, 211, 153, 0.6)',
+                flexShrink: 0,
+              }}
+            />
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-sans)',
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                lineHeight: 1.2,
+                letterSpacing: '-0.01em',
+                color: '#f4f4f5',
+                maxWidth: '28ch',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
-              {dict.nowPlaying}
-              {type === 'tv' ? ` · S${String(season).padStart(2, '0')} · E${String(episode).padStart(2, '0')}` : ''}
-            </div>
-            <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 'clamp(1.6rem, 3.4vw, 2.5rem)', lineHeight: 1, letterSpacing: '0.02em' }}>
               {title}
             </h1>
+            {type === 'tv' && (
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.72rem',
+                  color: 'var(--ink-3)',
+                  flexShrink: 0,
+                }}
+              >
+                S{String(season).padStart(2, '0')}·E{String(episode).padStart(2, '0')}
+              </span>
+            )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           {details && (
             <button
               type="button"
               className={`cta-secondary${saved ? ' active' : ''}`}
-              style={{ minHeight: 40, padding: '0 16px' }}
+              style={{ minHeight: 36, padding: '0 13px', fontSize: '0.82rem' }}
               onClick={() => onToggleWatchlist({ ...details, id, media_type: type })}
             >
-              {saved ? <Check size={15} /> : <Plus size={15} />}
+              {saved ? <Check size={14} /> : <Plus size={14} />}
               <span>{saved ? 'Saved' : dict.myList}</span>
             </button>
           )}
@@ -281,30 +411,30 @@ export function PlayerView({
           <button
             type="button"
             className={`cta-secondary${lightsDimmed ? ' active' : ''}`}
-            style={{ minHeight: 40, padding: '0 14px' }}
+            style={{ minHeight: 36, padding: '0 12px', fontSize: '0.82rem' }}
             title="Dim room lights"
             onClick={() => setLightsDimmed((d) => !d)}
           >
-            {lightsDimmed ? <Sun size={15} /> : <Moon size={15} />}
+            {lightsDimmed ? <Sun size={14} /> : <Moon size={14} />}
             <span className="btn-label-hide-xs">{lightsDimmed ? 'Lights On' : 'Dim'}</span>
           </button>
 
           <button
             type="button"
             className={`cta-secondary${cinemaMode ? ' active' : ''}`}
-            style={{ minHeight: 40, padding: '0 14px' }}
+            style={{ minHeight: 36, padding: '0 12px', fontSize: '0.82rem' }}
             onClick={() => setCinemaMode((c) => !c)}
           >
-            {cinemaMode ? <Minimize2 size={15} /> : <Monitor size={15} />}
+            {cinemaMode ? <Minimize2 size={14} /> : <Monitor size={14} />}
             <span className="btn-label-hide-xs">{dict.cinema}</span>
           </button>
 
-          <button type="button" className="icon-btn" aria-label="Fullscreen" onClick={toggleFullscreen}>
-            <Maximize2 size={16} />
+          <button type="button" className="icon-btn" style={{ width: 36, minWidth: 36, height: 36, minHeight: 36 }} aria-label="Fullscreen" onClick={toggleFullscreen}>
+            <Maximize2 size={15} />
           </button>
 
-          <button type="button" className="icon-btn" aria-label={dict.share} onClick={() => onShare(title, id, type)}>
-            <Share2 size={16} />
+          <button type="button" className="icon-btn" style={{ width: 36, minWidth: 36, height: 36, minHeight: 36 }} aria-label={dict.share} onClick={() => onShare(title, id, type)}>
+            <Share2 size={15} />
           </button>
         </div>
       </div>
@@ -313,19 +443,20 @@ export function PlayerView({
       {!adShieldDismissed && (
         <div
           className="surface-panel player-box-mobile-margin"
-          style={{
-            position: 'relative',
-            zIndex: 2,
-            padding: '10px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            borderColor: 'rgba(245, 158, 11, 0.35)',
-          }}
+      style={{
+        position: 'relative',
+        zIndex: 2,
+        padding: '8px 14px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        borderColor: 'rgba(255, 255, 255, 0.14)',
+        background: 'rgba(24, 24, 28, 0.72)',
+      }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.83rem', color: 'var(--ink-2)' }}>
-            <ShieldAlert size={16} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.8rem', color: 'var(--ink-2)' }}>
+            <ShieldAlert size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <span>
               Tip: If one mirror buffers or opens a popup, try Booth Prime, Atlas HD, or CineHindi below, or pair with Brave Browser / uBlock Origin.
             </span>
@@ -389,11 +520,16 @@ export function PlayerView({
                         borderRadius: 5,
                         background:
                           srv.tag === 'PRIMARY'
-                            ? 'var(--accent)'
+                            ? '#ffffff'
                             : srv.tag === 'HINDI'
-                            ? 'rgba(227, 179, 65, 0.22)'
+                            ? 'rgba(52, 211, 153, 0.16)'
                             : 'rgba(255,255,255,0.12)',
-                        color: srv.tag === 'HINDI' ? 'var(--brass)' : '#ffffff',
+                        color:
+                          srv.tag === 'PRIMARY'
+                            ? '#09090b'
+                            : srv.tag === 'HINDI'
+                            ? '#6ee7b7'
+                            : '#ffffff',
                       }}
                     >
                       {srv.tag}
@@ -433,7 +569,55 @@ export function PlayerView({
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Search size={13} style={{ position: 'absolute', left: 10, color: 'var(--ink-4)', pointerEvents: 'none' }} />
+                <input
+                  type="text"
+                  value={episodeQuery}
+                  onChange={(e) => setEpisodeQuery(e.target.value)}
+                  placeholder="Search episodes..."
+                  aria-label="Search episodes"
+                  style={{
+                    minHeight: 34,
+                    width: 170,
+                    padding: '0 10px 0 30px',
+                    borderRadius: 'var(--r-pill)',
+                    border: '1px solid var(--line)',
+                    background: 'var(--surface-1)',
+                    fontSize: '0.8rem',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+
+              <div className="segmented-pill" role="group" aria-label="Episode layout">
+                <button
+                  type="button"
+                  className={episodeLayout === 'grid' ? 'active' : ''}
+                  aria-label="Grid view"
+                  onClick={() => setEpisodeLayout('grid')}
+                  style={{ minHeight: 28, padding: '0 10px', display: 'grid', placeItems: 'center' }}
+                >
+                  <LayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={episodeLayout === 'list' ? 'active' : ''}
+                  aria-label="List view"
+                  onClick={() => setEpisodeLayout('list')}
+                  style={{ minHeight: 28, padding: '0 10px', display: 'grid', placeItems: 'center' }}
+                >
+                  <List size={14} />
+                </button>
+              </div>
+
               <button
                 type="button"
                 className="cta-secondary"
@@ -459,15 +643,19 @@ export function PlayerView({
 
           {loadingSeason ? (
             <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading season episodes…</p>
+          ) : filteredEpisodes.length === 0 ? (
+            <p style={{ color: 'var(--ink-3)', margin: 0 }}>No episodes match &ldquo;{episodeQuery}&rdquo;.</p>
           ) : (
-            <div className="episodes-grid">
-              {episodes.map((ep) => {
+            <div className={episodeLayout === 'list' ? 'episodes-list' : 'episodes-grid'}>
+              {filteredEpisodes.map((ep) => {
                 const isActive = ep.episode_number === episode;
+                const isUnreleased = Boolean(ep.air_date && ep.air_date > todayIso);
                 return (
                   <button
                     key={ep.id}
                     type="button"
                     className={`episode-card${isActive ? ' active' : ''}`}
+                    style={isUnreleased ? { opacity: 0.7 } : undefined}
                     onClick={() => selectEpisode(season, ep.episode_number)}
                   >
                     <div className="episode-thumb">
@@ -483,6 +671,24 @@ export function PlayerView({
                         E{String(ep.episode_number).padStart(2, '0')}
                         {ep.runtime ? ` · ${ep.runtime}m` : ''}
                       </span>
+                      {isUnreleased && (
+                        <span
+                          className="mini-tag"
+                          style={{
+                            position: 'absolute',
+                            top: 8,
+                            right: 8,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            background: 'rgba(255, 255, 255, 0.9)',
+                            color: '#09090b',
+                          }}
+                        >
+                          <Calendar size={10} />
+                          Soon · {ep.air_date}
+                        </span>
+                      )}
                     </div>
                     <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <strong style={{ fontSize: '0.9rem', color: '#ffffff' }}>
@@ -538,6 +744,20 @@ export function PlayerView({
             <Info size={16} />
             <span>Full Credits &amp; Info</span>
           </button>
+        </div>
+      )}
+
+      {!cinemaMode && similarItems.length > 0 && (
+        <div style={{ position: 'relative', zIndex: 2, marginTop: 8 }}>
+          <MediaRow
+            kicker="Up Next"
+            title={dict.similar}
+            items={similarItems}
+            watchlist={watchlist}
+            onOpenDetails={onOpenDetails}
+            onPlay={(nextId, nextType, opts) => onPlay(nextId, nextType, opts)}
+            onToggleWatchlist={onToggleWatchlist}
+          />
         </div>
       )}
     </section>

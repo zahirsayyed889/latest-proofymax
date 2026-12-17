@@ -36,9 +36,13 @@ export function ProfileGate({
   const [newName, setNewName] = useState('');
   const [colorIdx, setColorIdx] = useState(2);
 
-  const wallPaths = posterWallItems
-    .map((m) => m.poster_path)
-    .filter((p): p is string => Boolean(p));
+  const wallPaths = Array.from(
+    new Set(
+      posterWallItems
+        .map((m) => m.poster_path)
+        .filter((p): p is string => Boolean(p))
+    )
+  );
   const pool = wallPaths.length >= 10 ? wallPaths : FALLBACK_WALL_POSTERS;
   const cols = [0, 1, 2, 3, 4].map((c) => {
     const slice = Array.from({ length: 6 }, (_, i) => pool[(c * 3 + i) % pool.length]);
@@ -72,45 +76,62 @@ export function ProfileGate({
         ))}
       </div>
       <div className="poster-wall-vignette" />
+      <div className="profile-gate-glow" aria-hidden="true" />
 
-      <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', maxWidth: 680 }}>
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          textAlign: 'center',
+          maxWidth: 700,
+          padding: '22px 28px',
+          borderRadius: 28,
+          background: 'rgba(28, 28, 30, 0.62)',
+          backdropFilter: 'blur(26px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+        }}
+      >
         <div
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: 8,
-            padding: '5px 14px',
+            padding: '6px 15px',
             borderRadius: 999,
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.12)',
+            background: 'rgba(255, 255, 255, 0.1)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
             marginBottom: 14,
-            fontSize: '0.7rem',
-            fontWeight: 800,
-            letterSpacing: '0.18em',
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            letterSpacing: '0.12em',
             textTransform: 'uppercase',
-            color: 'var(--brass)',
+            color: '#f5f5f7',
           }}
         >
           <span className="radar-dot-wrap">
             <span className="radar-dot-ping" />
             <span className="radar-dot-core" />
           </span>
-          <span className="brand-shimmer" style={{ fontSize: '0.82rem' }}>PROOFYMAX SCREENING ROOM</span>
+          <span className="brand-shimmer" style={{ fontSize: '0.84rem' }}>PROOFYMAX</span>
         </div>
 
         <h1
           style={{
             margin: 0,
             fontFamily: 'var(--font-display)',
-            fontSize: 'clamp(2.5rem, 6vw, 4.2rem)',
-            letterSpacing: '0.02em',
-            lineHeight: 0.96,
-            color: '#fff',
+            fontWeight: 700,
+            fontSize: 'clamp(2.3rem, 5.2vw, 3.8rem)',
+            letterSpacing: '-0.025em',
+            lineHeight: 1.04,
+            color: '#ffffff',
+            textShadow: '0 6px 24px rgba(0, 0, 0, 0.55)',
           }}
         >
-          WHO&apos;S WATCHING?
+          Who&apos;s Watching?
         </h1>
-        <p style={{ margin: '8px 0 0', color: 'var(--ink-3)', fontSize: '0.92rem' }}>
+        <p style={{ margin: '10px 0 0', color: 'var(--ink-2)', fontSize: '0.96rem' }}>
           Zero accounts. Instant 4K HD playback. Your watch history stays local.
         </p>
       </div>
@@ -150,17 +171,18 @@ export function ProfileGate({
               >
                 <span
                   style={{
-                    width: 62,
-                    height: 62,
-                    borderRadius: 16,
+                    width: 74,
+                    height: 74,
+                    borderRadius: 20,
                     display: 'grid',
                     placeItems: 'center',
                     fontFamily: 'var(--font-display)',
-                    fontSize: '2rem',
+                    fontWeight: 700,
+                    fontSize: '2.1rem',
                     background: swatch.bg,
                     color: swatch.fg,
                     border: `1px solid ${swatch.border}`,
-                    boxShadow: `0 8px 24px ${swatch.bg}`,
+                    boxShadow: '0 10px 26px rgba(0, 0, 0, 0.32)',
                   }}
                 >
                   {p.kind === 'kids' ? <Sparkles size={24} /> : letter}
@@ -185,13 +207,13 @@ export function ProfileGate({
           >
             <span
               style={{
-                width: 62,
-                height: 62,
-                borderRadius: 16,
+                width: 74,
+                height: 74,
+                borderRadius: 20,
                 display: 'grid',
                 placeItems: 'center',
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'rgba(255,255,255,0.07)',
+                border: '1px solid rgba(255,255,255,0.12)',
               }}
             >
               <Plus size={22} />

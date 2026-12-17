@@ -53,6 +53,7 @@ import {
 import {
   backdropUrl,
   BROWSE_GENRES,
+  BROWSE_LANGUAGES,
   getTitle,
   getType,
   getYear,
@@ -90,6 +91,7 @@ interface PlayerRoute {
   season: number;
   episode: number;
   server: ServerId;
+  startSeconds?: number;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -98,7 +100,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(255, 77, 45, ${alpha})`;
+  if (clean.length !== 6) return `rgba(244, 244, 245, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -129,7 +131,9 @@ export function App() {
   // Navigation & Overlays
   const [view, setView] = useState<ViewMode>('home');
   const [browseInitialGenre, setBrowseInitialGenre] = useState<number | undefined>(undefined);
+  const [browseInitialLang, setBrowseInitialLang] = useState<string | undefined>(undefined);
   const [activeStudio, setActiveStudio] = useState<StudioHubDef | null>(null);
+  const [discoverTab, setDiscoverTab] = useState<'moods' | 'genres' | 'languages'>('moods');
   const [activeMood, setActiveMood] = useState<MoodId>('all');
   const [playerRoute, setPlayerRoute] = useState<PlayerRoute | null>(null);
   const [detailTarget, setDetailTarget] = useState<{ id: number; type: MediaType } | null>(null);
@@ -232,7 +236,7 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Hash Routing
+  // Hash Routing (only react to mount/hashchange, never reload active player when cwList updates)
   const parseHashRoute = useCallback(() => {
     const h = window.location.hash.replace(/^#/, '');
     if (!h) return;
@@ -243,13 +247,18 @@ export function App() {
       if (!Number.isNaN(id) && id > 0) {
         const sMatch = parts[3]?.match(/^s(\d+)$/i);
         const eMatch = parts[4]?.match(/^e(\d+)$/i);
-        const existingCW = cwList.find((c) => c.id === id && c.type === type);
+        const existingCW = getContinueWatching().find((c) => c.id === id && c.type === type);
+        const season = sMatch ? Number(sMatch[1]) : existingCW?.season || 1;
+        const episode = eMatch ? Number(eMatch[1]) : existingCW?.episode || 1;
+        const matchesSameEp =
+          existingCW && (type === 'movie' || (existingCW.season === season && existingCW.episode === episode));
         setPlayerRoute({
           id,
           type,
-          season: sMatch ? Number(sMatch[1]) : existingCW?.season || 1,
-          episode: eMatch ? Number(eMatch[1]) : existingCW?.episode || 1,
-          server: existingCW?.server || getLastServer(settings.defaultServer),
+          season,
+          episode,
+          server: existingCW?.server || getLastServer(getSettings().defaultServer),
+          startSeconds: matchesSameEp ? existingCW.elapsedSeconds : 0,
         });
         setView('player');
         setGateOpen(false);
@@ -260,7 +269,7 @@ export function App() {
     if (validViews.includes(h as ViewMode)) {
       setView(h as ViewMode);
     }
-  }, [cwList, settings.defaultServer]);
+  }, []);
 
   useEffect(() => {
     parseHashRoute();
@@ -268,23 +277,33 @@ export function App() {
     return () => window.removeEventListener('hashchange', parseHashRoute);
   }, [parseHashRoute]);
 
-  const navigate = useCallback((nextView: ViewMode, genreId?: number, studio?: StudioHubDef | null) => {
-    if (studio !== undefined) setActiveStudio(studio);
-    else if (nextView !== 'browse') setActiveStudio(null);
+  const navigate = useCallback(
+    (nextView: ViewMode, genreId?: number, studio?: StudioHubDef | null, langCode?: string) => {
+      if (studio !== undefined) setActiveStudio(studio);
+      else if (nextView !== 'browse') setActiveStudio(null);
 
-    if (genreId !== undefined) {
-      setActiveStudio(null);
-      setBrowseInitialGenre(genreId);
-    }
+      if (genreId !== undefined) {
+        setActiveStudio(null);
+        setBrowseInitialGenre(genreId);
+      }
 
-    setView(nextView);
-    setLangMenuOpen(false);
-    setNotifOpen(false);
-    if (nextView !== 'player') {
-      window.history.replaceState(null, '', `#${nextView}`);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+      if (langCode !== undefined) {
+        setActiveStudio(null);
+        setBrowseInitialLang(langCode);
+      } else if (nextView !== 'browse' || studio || genreId !== undefined) {
+        setBrowseInitialLang('');
+      }
+
+      setView(nextView);
+      setLangMenuOpen(false);
+      setNotifOpen(false);
+      if (nextView !== 'player') {
+        window.history.replaceState(null, '', `#${nextView}`);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
 
   const handlePlay = useCallback(
     (
@@ -296,10 +315,19 @@ export function App() {
       const season = Math.max(1, opts?.season ?? existing?.season ?? 1);
       const episode = Math.max(1, opts?.episode ?? existing?.episode ?? 1);
       const server = opts?.server ?? existing?.server ?? getLastServer(settings.defaultServer);
+      const matchesSameEp =
+        existing && (type === 'movie' || (existing.season === season && existing.episode === episode));
 
       setDetailTarget(null);
       setSpotlightOpen(false);
-      setPlayerRoute({ id, type, season, episode, server });
+      setPlayerRoute({
+        id,
+        type,
+        season,
+        episode,
+        server,
+        startSeconds: matchesSameEp ? existing.elapsedSeconds : 0,
+      });
       setView('player');
       const nextHash =
         type === 'tv' ? `#player/tv/${id}/s${season}/e${episode}` : `#player/movie/${id}`;
@@ -687,7 +715,7 @@ export function App() {
       {gateOpen && (
         <ProfileGate
           profiles={profiles}
-          posterWallItems={trending}
+          posterWallItems={[...trending, ...popularMovies]}
           onSelectProfile={(p) => {
             setActiveProfileId(p.id);
             setActiveProfileIdState(p.id);
@@ -718,7 +746,8 @@ export function App() {
         />
       )}
 
-      {/* GhostOps-Style Floating Centered Navigation Capsule */}
+      {/* Floating Centered Navigation Capsule (Hidden in Theater Player) */}
+      {view !== 'player' && (
       <div className="floating-nav-wrap">
         <header className={`floating-nav${scrolled ? ' scrolled' : ''}`}>
           <button
@@ -971,6 +1000,7 @@ export function App() {
           </div>
         </header>
       </div>
+      )}
 
       {/* Banners */}
       {missingApiKey && (
@@ -1036,53 +1066,90 @@ export function App() {
               onRetry={() => setCatalogRetryNonce((n) => n + 1)}
             />
 
-            {/* Entertainment Studio Hubs Showcase */}
+            {/* Unified Single-Row Apple Discover Bar (Moods / Genres / Languages) */}
             {!kidsMode && (
-              <StudioHubs
-                onSelectStudio={(hub) => navigate('browse', undefined, hub)}
-              />
-            )}
-
-            {/* Tonight's Projection Mood Matcher Bar */}
-            {!kidsMode && (
-              <div className="mood-deck scrollbar-hide" aria-label="Filter screening mood">
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-3)', marginRight: 4 }}>
-                  Mood:
-                </span>
-                {MOODS.map((m) => (
+              <div className="discover-dock" aria-label="Discover filters">
+                <div className="segmented-pill" role="tablist" aria-label="Discover category" style={{ flexShrink: 0 }}>
                   <button
-                    key={m.id}
                     type="button"
-                    className={`mood-pill${activeMood === m.id ? ' active' : ''}`}
-                    onClick={() => setActiveMood(m.id)}
+                    role="tab"
+                    aria-selected={discoverTab === 'moods'}
+                    className={discoverTab === 'moods' ? 'active' : ''}
+                    onClick={() => setDiscoverTab('moods')}
                   >
-                    {m.label}
+                    Moods
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={discoverTab === 'genres'}
+                    className={discoverTab === 'genres' ? 'active' : ''}
+                    onClick={() => setDiscoverTab('genres')}
+                  >
+                    Genres
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={discoverTab === 'languages'}
+                    className={discoverTab === 'languages' ? 'active' : ''}
+                    onClick={() => setDiscoverTab('languages')}
+                  >
+                    Languages
+                  </button>
+                </div>
+
+                <div className="discover-pills-scroll scrollbar-hide">
+                  {discoverTab === 'moods' &&
+                    MOODS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`mood-pill${activeMood === m.id ? ' active' : ''}`}
+                        onClick={() => setActiveMood(m.id)}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+
+                  {discoverTab === 'genres' && (
+                    <>
+                      {BROWSE_GENRES.slice(0, 10).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          className="filter-chip"
+                          onClick={() => navigate('browse', g.id)}
+                        >
+                          {g.name}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="filter-chip active"
+                        onClick={() => navigate('browse')}
+                      >
+                        <span>All</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </>
+                  )}
+
+                  {discoverTab === 'languages' &&
+                    BROWSE_LANGUAGES.map((l) => (
+                      <button
+                        key={l.code}
+                        type="button"
+                        className="lang-hub-pill"
+                        onClick={() => navigate('browse', 0, null, l.code)}
+                      >
+                        <span className="lang-hub-code">{l.tag}</span>
+                        <span>{l.name}</span>
+                      </button>
+                    ))}
+                </div>
               </div>
             )}
-
-            {/* Quick Genre Filter Pills */}
-            <div className="genre-strip scrollbar-hide">
-              {BROWSE_GENRES.slice(0, 9).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  className="filter-chip"
-                  onClick={() => navigate('browse', g.id)}
-                >
-                  {g.name}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="filter-chip active"
-                onClick={() => navigate('browse')}
-              >
-                <span>All Genres</span>
-                <ChevronRight size={13} />
-              </button>
-            </div>
 
             <div className="shelves-stack">
               {activeMood !== 'all' && moodItems.length > 0 && (
@@ -1147,6 +1214,13 @@ export function App() {
                 onPlay={handlePlay}
                 onToggleWatchlist={handleToggleWatchlist}
               />
+
+              {/* Channels & Studios Single-Row Rail */}
+              {!kidsMode && (
+                <StudioHubs
+                  onSelectStudio={(hub) => navigate('browse', undefined, hub)}
+                />
+              )}
 
               <MediaRow
                 kicker="Feature Cinema"
@@ -1288,6 +1362,7 @@ export function App() {
             lang={lang}
             kidsMode={kidsMode}
             initialGenre={browseInitialGenre}
+            initialLangFilter={browseInitialLang}
             activeStudio={activeStudio}
             watchlist={watchlist}
             onClearStudio={() => setActiveStudio(null)}
@@ -1501,12 +1576,15 @@ export function App() {
             initialSeason={playerRoute.season}
             initialEpisode={playerRoute.episode}
             initialServer={playerRoute.server}
+            initialElapsedSeconds={playerRoute.startSeconds}
+            watchlist={watchlist}
             lang={lang}
             accentHex={settings.accentHex}
             adShieldDismissed={settings.adShieldDismissed}
             isSaved={isSavedLookup}
             onDismissAdShield={() => handleUpdateSettings({ adShieldDismissed: true })}
             onBack={() => navigate('home')}
+            onPlay={handlePlay}
             onOpenDetails={(id, type) => setDetailTarget({ id, type })}
             onToggleWatchlist={handleToggleWatchlist}
             onShare={handleShare}

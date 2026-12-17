@@ -104,6 +104,46 @@ export const STUDIO_HUBS: StudioHubDef[] = [
     fallbackBackdrop: '/mSDsSDwaP3E7dEfUPWy4J0djt4O.jpg',
   },
   {
+    id: 'disney',
+    name: 'DISNEY+',
+    badge: 'ORIGINALS',
+    kind: 'network',
+    tmdbId: 2739,
+    accentHex: '#0ea5e9',
+    backdropQuery: 'Disney',
+    fallbackBackdrop: '/yDHYTfA3R0jFYba16jBB1ef8oIt.jpg',
+  },
+  {
+    id: 'appletv',
+    name: 'APPLE TV+',
+    badge: '4K HDR',
+    kind: 'network',
+    tmdbId: 2552,
+    accentHex: '#cbd5e1',
+    backdropQuery: 'Apple TV',
+    fallbackBackdrop: '/s3TBrRGB1iav7gFOCNx3H31MoES.jpg',
+  },
+  {
+    id: 'prime',
+    name: 'PRIME',
+    badge: 'AMAZON',
+    kind: 'network',
+    tmdbId: 1024,
+    accentHex: '#38bdf8',
+    backdropQuery: 'Amazon Prime',
+    fallbackBackdrop: '/2u7zbn8EudG6kLlBzUYqP8RyFU4.jpg',
+  },
+  {
+    id: 'hulu',
+    name: 'HULU',
+    badge: 'STREAM',
+    kind: 'network',
+    tmdbId: 453,
+    accentHex: '#22c55e',
+    backdropQuery: 'Hulu',
+    fallbackBackdrop: '/uDgy6hyPd82kOHh6I95FLtLnj6p.jpg',
+  },
+  {
     id: 'anime',
     name: 'ANIME',
     badge: 'JAPAN',
@@ -113,6 +153,20 @@ export const STUDIO_HUBS: StudioHubDef[] = [
     backdropQuery: 'Anime',
     fallbackBackdrop: '/yGNnjoIGOdQy3douq60tULY8teK.jpg',
   },
+];
+
+export const BROWSE_LANGUAGES: Array<{ code: string; name: string; tag: string }> = [
+  { code: 'hi', name: 'Hindi', tag: 'HI' },
+  { code: 'mr', name: 'Marathi', tag: 'MR' },
+  { code: 'ta', name: 'Tamil', tag: 'TA' },
+  { code: 'te', name: 'Telugu', tag: 'TE' },
+  { code: 'ml', name: 'Malayalam', tag: 'ML' },
+  { code: 'kn', name: 'Kannada', tag: 'KN' },
+  { code: 'bn', name: 'Bengali', tag: 'BN' },
+  { code: 'ko', name: 'Korean', tag: 'KO' },
+  { code: 'ja', name: 'Japanese', tag: 'JA' },
+  { code: 'es', name: 'Spanish', tag: 'ES' },
+  { code: 'en', name: 'English', tag: 'EN' },
 ];
 
 export const GENRES: Record<number, string> = {
@@ -265,15 +319,19 @@ export function buildServerEmbedUrl(
   id: number | string,
   season = 1,
   episode = 1,
-  accentHex = '#ff4d2d'
+  accentHex = '#f4f4f5',
+  startSeconds = 0
 ): string {
   const isMovie = type === 'movie';
-  const cleanAccent = accentHex.replace('#', '') || 'ff4d2d';
+  const cleanAccent = accentHex.replace('#', '') || 'f4f4f5';
+  const resumeSec = startSeconds > 15 ? Math.floor(startSeconds) : 0;
   switch (srv) {
-    case 'bingr':
-      return isMovie
+    case 'bingr': {
+      const base = isMovie
         ? `https://vidly.pro/movie/${id}?color=${cleanAccent}`
         : `https://vidly.pro/tv/${id}/${season}/${episode}?color=${cleanAccent}`;
+      return resumeSec > 0 ? `${base}&t=${resumeSec}` : base;
+    }
     case 'vidlink':
       return isMovie
         ? `https://vidlink.pro/movie/${id}?primaryColor=${cleanAccent}`
@@ -286,10 +344,12 @@ export function buildServerEmbedUrl(
       return isMovie
         ? `https://peachify.net/embed/movie/${id}?autoplay=false&dub=hindi&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`
         : `https://peachify.net/embed/tv/${id}/${season}/${episode}?autoplay=false&dub=hindi&redirect=false&color=${encodeURIComponent('#' + cleanAccent)}`;
-    case 'vidfast':
-      return isMovie
+    case 'vidfast': {
+      const base = isMovie
         ? `https://player.vidfast.vc/movie/${id}?autoPlay=true&theme=${cleanAccent}`
         : `https://player.vidfast.vc/tv/${id}/${season}/${episode}?autoPlay=true&theme=${cleanAccent}`;
+      return resumeSec > 0 ? `${base}&startAt=${resumeSec}` : base;
+    }
     case 'vidsrcme':
     default:
       return isMovie

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { I18N } from '../i18n/translations';
 import { isInWatchlist } from '../services/storage';
-import { BROWSE_GENRES, getTVGenreId, type ListResponse, TMDB } from '../services/tmdb';
+import { BROWSE_GENRES, BROWSE_LANGUAGES, getTVGenreId, type ListResponse, TMDB } from '../services/tmdb';
 import type {
   ContinueWatchingItem,
   LangCode,
@@ -17,6 +17,7 @@ interface BrowseGenresViewProps {
   lang: LangCode;
   kidsMode: boolean;
   initialGenre?: number;
+  initialLangFilter?: string;
   activeStudio?: StudioHubDef | null;
   watchlist: WatchlistItem[];
   onClearStudio?: () => void;
@@ -33,6 +34,7 @@ export function BrowseGenresView({
   lang,
   kidsMode,
   initialGenre,
+  initialLangFilter,
   activeStudio,
   watchlist,
   onClearStudio,
@@ -49,7 +51,7 @@ export function BrowseGenresView({
   const [sortBy, setSortBy] = useState('popularity.desc');
   const [year, setYear] = useState('');
   const [rating, setRating] = useState('');
-  const [langFilter, setLangFilter] = useState('');
+  const [langFilter, setLangFilter] = useState(initialLangFilter ?? '');
 
   const [items, setItems] = useState<MediaItem[]>([]);
   const [page, setPage] = useState(1);
@@ -61,6 +63,15 @@ export function BrowseGenresView({
       setSelectedGenre(initialGenre);
     }
   }, [initialGenre]);
+
+  useEffect(() => {
+    if (initialLangFilter !== undefined) {
+      setLangFilter(initialLangFilter);
+      if (initialLangFilter) {
+        setSelectedGenre(0);
+      }
+    }
+  }, [initialLangFilter]);
 
   const loadPage = async (targetPage: number, append: boolean) => {
     setLoading(true);
@@ -264,11 +275,11 @@ export function BrowseGenresView({
 
             <select className="cinema-select" aria-label={dict.language} value={langFilter} onChange={(e) => setLangFilter(e.target.value)}>
               <option value="">Any {dict.language}</option>
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="mr">Marathi</option>
-              <option value="ko">Korean</option>
-              <option value="ja">Japanese</option>
+              {BROWSE_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
             </select>
 
             {(year || rating || langFilter || sortBy !== 'popularity.desc') && (

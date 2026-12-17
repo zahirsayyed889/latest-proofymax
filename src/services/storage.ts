@@ -21,12 +21,12 @@ const VALID_SERVERS: ServerId[] = ['bingr', 'vidlink', 'peachify', 'peachdub', '
 const VALID_LANGS: LangCode[] = ['en', 'hi', 'mr', 'ko', 'ja'];
 
 export const ACCENT_PRESETS: Array<{ name: string; hex: string }> = [
-  { name: 'Signal Vermilion', hex: '#FF4D2D' },
-  { name: 'Festival Brass', hex: '#E3B341' },
-  { name: 'Celluloid Mint', hex: '#2EC492' },
-  { name: '35mm Crimson', hex: '#E11D48' },
-  { name: 'Electric Cobalt', hex: '#3B82F6' },
-  { name: 'Monolith Ivory', hex: '#F2EDE2' },
+  { name: 'Pure Titanium', hex: '#F4F4F5' },
+  { name: 'Arctic Slate', hex: '#94A3B8' },
+  { name: 'Pacific Blue', hex: '#3B82F6' },
+  { name: 'Glacier Emerald', hex: '#10B981' },
+  { name: 'Cinema Crimson', hex: '#E50914' },
+  { name: 'Rose Coral', hex: '#F43F5E' },
 ];
 
 export const AVATAR_IDS = [
@@ -43,11 +43,11 @@ export const AVATAR_IDS = [
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
 export const PROFILE_SWATCHES: Array<{ bg: string; fg: string; border: string }> = [
-  { bg: 'rgba(255, 77, 45, 0.18)', fg: '#FF7A61', border: 'rgba(255, 77, 45, 0.48)' },
-  { bg: 'rgba(227, 179, 65, 0.18)', fg: '#F0C75E', border: 'rgba(227, 179, 65, 0.48)' },
-  { bg: 'rgba(46, 196, 146, 0.18)', fg: '#5FE0B3', border: 'rgba(46, 196, 146, 0.48)' },
-  { bg: 'rgba(225, 29, 72, 0.18)', fg: '#FB7185', border: 'rgba(225, 29, 72, 0.48)' },
-  { bg: 'rgba(246, 242, 233, 0.16)', fg: '#F6F2E9', border: 'rgba(246, 242, 233, 0.42)' },
+  { bg: 'rgba(244, 244, 245, 0.16)', fg: '#FAFAFA', border: 'rgba(244, 244, 245, 0.42)' },
+  { bg: 'rgba(148, 163, 184, 0.18)', fg: '#CBD5E1', border: 'rgba(148, 163, 184, 0.45)' },
+  { bg: 'rgba(52, 211, 153, 0.18)', fg: '#6EE7B7', border: 'rgba(52, 211, 153, 0.45)' },
+  { bg: 'rgba(96, 165, 250, 0.18)', fg: '#93C5FD', border: 'rgba(96, 165, 250, 0.45)' },
+  { bg: 'rgba(251, 113, 133, 0.18)', fg: '#FDA4AF', border: 'rgba(251, 113, 133, 0.45)' },
 ];
 
 export const DEFAULT_PROFILES: ProfileItem[] = [
@@ -58,7 +58,7 @@ export const DEFAULT_PROFILES: ProfileItem[] = [
 export const DEFAULT_SETTINGS: UserSettings = {
   displayName: 'Cinephile',
   avatar: 'monogram',
-  accentHex: '#FF4D2D',
+  accentHex: '#F4F4F5',
   oledMode: false,
   reduceAnimations: false,
   compactMode: false,
@@ -251,11 +251,9 @@ export function getSettings(): UserSettings {
       ? parsed.memberSince
       : Date.now();
   let accentHex = parsed.accentHex || DEFAULT_SETTINGS.accentHex;
-  if (!localStorage.getItem('pm_v4_theme_migrated')) {
-    if (accentHex.toUpperCase() === '#E11D48' || accentHex.toUpperCase() === '#3B82F6') {
-      accentHex = DEFAULT_SETTINGS.accentHex;
-    }
-    safeSetItem('pm_v4_theme_migrated', '1');
+  if (!localStorage.getItem('pm_v8_monochrome_migrated')) {
+    accentHex = DEFAULT_SETTINGS.accentHex;
+    safeSetItem('pm_v8_monochrome_migrated', '1');
   }
   const merged: UserSettings = {
     ...DEFAULT_SETTINGS,

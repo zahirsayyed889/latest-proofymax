@@ -1,42 +1,43 @@
 :root {
-  /* Warm Projection-Booth Obsidian & 35mm Ivory Palette (Zero AI-Slop Neon) */
-  --bg: #090807;
-  --surface-1: #11100e;
-  --surface-2: #181613;
-  --surface-3: #211e1a;
-  --surface-hover: #292520;
+  /* Carbon Black & Pure Titanium Monochrome Palette */
+  --bg: #09090b;
+  --surface-1: #111114;
+  --surface-2: #18181c;
+  --surface-3: #232329;
+  --surface-hover: #2d2d35;
 
-  --ink: #f6f2e9;
-  --ink-2: #cbc5b9;
-  --ink-3: #8d867b;
-  --ink-4: #5c574f;
+  --ink: #fafafa;
+  --ink-2: #d4d4d8;
+  --ink-3: #8e8e98;
+  --ink-4: #5a5a64;
 
-  --line: rgba(246, 242, 233, 0.085);
-  --line-strong: rgba(246, 242, 233, 0.2);
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.17);
 
-  --accent: #ff4d2d;
-  --accent-soft: rgba(255, 77, 45, 0.16);
-  --accent-glow: rgba(255, 77, 45, 0.36);
-  --brass: #e3b341;
-  --gold: #e3b341;
-  --ok: #2ec492;
+  --accent: #f4f4f5;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --accent-glow: rgba(255, 255, 255, 0.18);
+  --cyan: #d4d4d8;
+  --brass: #e4e4e7;
+  --gold: #f5c451;
+  --ok: #34d399;
 
-  /* Editorial Cinema Typography Pairing */
-  --font-display: 'Bebas Neue', 'Plus Jakarta Sans', sans-serif;
+  /* Apple SF Pro / Clean Geometric Display Pairing */
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plus Jakarta Sans', 'Inter', sans-serif;
   --font-editorial: 'Newsreader', Georgia, serif;
-  --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-heading: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'DM Mono', SFMono-Regular, monospace;
 
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --r-sm: 10px;
-  --r-md: 16px;
-  --r-lg: 22px;
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 24px;
   --r-pill: 9999px;
 
-  --dock-h: 60px;
-  --pad-x: clamp(16px, 3.8vw, 52px);
+  --dock-h: 64px;
+  --pad-x: clamp(20px, 4vw, 56px);
 }
 
 body.oled {

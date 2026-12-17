@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Check,
-  ChevronRight,
   Info,
   Play,
   Plus,
@@ -53,8 +52,6 @@ export function HeroBillboard({
   const visibleSlides = slides.slice(0, 6);
   const safeIndex = visibleSlides.length > 0 ? index % visibleSlides.length : 0;
   const active = visibleSlides[safeIndex];
-  const nextIndex = visibleSlides.length > 1 ? (safeIndex + 1) % visibleSlides.length : -1;
-  const nextSlide = nextIndex >= 0 ? visibleSlides[nextIndex] : null;
 
   useEffect(() => {
     if (visibleSlides.length <= 1 || paused) return;
@@ -220,35 +217,35 @@ export function HeroBillboard({
         </div>
       </div>
 
-      {/* ProofyMax Signature Desktop "Up Next" Projection Inset Card */}
-      {nextSlide && (
-        <button
-          type="button"
-          className="hero-next-card"
-          onClick={() => setIndex(nextIndex)}
-          aria-label={`Next highlight: ${getTitle(nextSlide)}`}
-        >
-          {nextSlide.backdrop_path && (
-            <img
-              className="hero-next-thumb"
-              src={backdropUrl(nextSlide.backdrop_path, 'w300')}
-              alt=""
-            />
-          )}
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--brass)', letterSpacing: '0.12em' }}>
-              UP NEXT
-            </div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {getTitle(nextSlide)}
-            </div>
-          </div>
-          <ChevronRight size={15} style={{ color: 'var(--ink-3)', flexShrink: 0 }} />
-        </button>
+      {/* ProofyMax Apple TV+ Interactive Spotlight Filmstrip Dock (Desktop) */}
+      {visibleSlides.length > 1 && (
+        <div className="hero-filmstrip" aria-label="Spotlight highlights">
+          {visibleSlides.map((s, i) => {
+            const isActive = i === safeIndex;
+            const sThumb = backdropUrl(s.backdrop_path, 'w300');
+            return (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={`Highlight ${i + 1}: ${getTitle(s)}`}
+                className={`hero-film-card${isActive ? ' active' : ''}`}
+                onClick={() => setIndex(i)}
+              >
+                {sThumb && <img src={sThumb} alt="" />}
+                <div className="hero-film-scrim" />
+                <div className="hero-film-meta">
+                  <span className="hero-film-num">0{i + 1}</span>
+                  <span className="hero-film-title">{getTitle(s)}</span>
+                </div>
+                {isActive && !paused && <span key={`${safeIndex}_bar`} className="hero-film-progress" />}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {visibleSlides.length > 1 && (
-        <div className="hero-slider-dots">
+        <div className="hero-slider-dots hero-dots-mobile-only">
           {visibleSlides.map((s, i) => (
             <button
               key={s.id}

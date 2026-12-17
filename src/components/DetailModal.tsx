@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  Calendar,
   Check,
+  Clapperboard,
   Film,
   Play,
   Plus,
   Share2,
+  Sparkles,
   Star,
+  Tv,
   User,
   X,
 } from 'lucide-react';
@@ -18,6 +23,7 @@ import {
   getType,
   getYear,
   posterUrl,
+  stillUrl,
   TMDB,
 } from '../services/tmdb';
 import type {
@@ -26,6 +32,7 @@ import type {
   MediaDetails,
   MediaItem,
   MediaType,
+  SeasonDetails,
 } from '../types/media';
 
 interface DetailModalProps {
@@ -59,10 +66,17 @@ export function DetailModal({
   onSearchKeyword,
 }: DetailModalProps) {
   const dict = I18N[lang];
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [details, setDetails] = useState<MediaDetails | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const [activeSeason, setActiveSeason] = useState(1);
+  const [seasonData, setSeasonData] = useState<SeasonDetails | null>(null);
+  const [loadingSeason, setLoadingSeason] = useState(false);
+
   const [activeActor, setActiveActor] = useState<{
     member: CastMember;
     credits: MediaItem[];
@@ -74,8 +88,14 @@ export function DetailModal({
       setDetails(null);
       setTrailerOpen(false);
       setActiveActor(null);
+      setSeasonData(null);
+      setScrolled(false);
       return;
     }
+
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    setScrolled(false);
+    setActiveSeason(1);
 
     let cancelled = false;
     setLoading(true);
@@ -85,7 +105,14 @@ export function DetailModal({
 
     TMDB.details(target.type, target.id, lang)
       .then((data) => {
-        if (!cancelled) setDetails(data);
+        if (!cancelled) {
+          setDetails(data);
+          if (target.type === 'tv') {
+            const firstSeason =
+              data.seasons?.find((s) => s.season_number > 0)?.season_number || 1;
+            setActiveSeason(firstSeason);
+          }
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load details.');
@@ -98,6 +125,28 @@ export function DetailModal({
       cancelled = true;
     };
   }, [target, lang]);
+
+  useEffect(() => {
+    if (!target || target.type !== 'tv') {
+      setSeasonData(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingSeason(true);
+    TMDB.tvSeason(target.id, activeSeason, lang)
+      .then((data) => {
+        if (!cancelled) setSeasonData(data);
+      })
+      .catch(() => {
+        if (!cancelled) setSeasonData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSeason(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [target, activeSeason, lang]);
 
   useEffect(() => {
     if (!target) return;
@@ -117,6 +166,7 @@ export function DetailModal({
   const title = details ? getTitle(details) : 'Loading…';
   const year = details ? getYear(details) : '';
   const match = details ? getMatchPct(details) : 0;
+  const rating = details?.vote_average ? details.vote_average.toFixed(1) : null;
   const trailerKey = details ? getTrailerKey(details.videos) : null;
   const saved = isSaved(target.id, target.type);
 
@@ -138,10 +188,41 @@ export function DetailModal({
     return '';
   })();
 
-  const castList = (details?.credits?.cast || []).slice(0, 14);
-  const similarList = (details?.similar?.results || []).slice(0, 10);
+  const directorNames = (() => {
+    if (!details) return '';
+    if (target.type === 'tv' && details.created_by?.length) {
+      return details.created_by
+        .slice(0, 2)
+        .map((c) => c.name)
+        .join(', ');
+    }
+    const dirs = (details.credits?.crew || [])
+      .filter((c) => c.job === 'Director')
+      .slice(0, 2)
+      .map((c) => c.name);
+    return dirs.join(', ');
+  })();
+
+  const castList = (details?.credits?.cast || []).slice(0, 16);
+  const similarList = (details?.similar?.results || []).slice(0, 14);
   const reviewsList = (details?.reviews?.results || []).slice(0, 3);
   const keywordList = (details?.keywords?.keywords || details?.keywords?.results || []).slice(0, 12);
+  const validSeasons = (details?.seasons || []).filter((s) => s.season_number > 0).slice(0, 16);
+  const seasonEpisodes = seasonData?.episodes || [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const studiosText = (details?.production_companies || [])
+    .slice(0, 2)
+    .map((c) => c.name)
+    .join(', ');
+  const languagesText = (details?.spoken_languages || [])
+    .slice(0, 3)
+    .map((l) => l.english_name || l.name)
+    .filter(Boolean)
+    .join(', ');
+
+  const ringRadius = 22;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - Math.min(100, Math.max(0, match)) / 100);
 
   const handleOpenActor = (member: CastMember) => {
     setActiveActor({ member, credits: [], loading: true });
@@ -159,83 +240,151 @@ export function DetailModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div className="detail-dialog" onClick={(e) => e.stopPropagation()}>
+    <div
+      ref={scrollRef}
+      className="detail-page-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 280)}
+    >
+      {/* Top Floating Scroll-Aware Apple Dynamic Capsule */}
+      <div className={`detail-topbar${scrolled ? ' scrolled' : ''}`}>
         <button
           type="button"
-          className="icon-btn"
-          aria-label={dict.close}
+          className="cta-secondary"
+          style={{ minHeight: 36, padding: '0 14px', fontSize: '0.84rem' }}
           onClick={onClose}
-          style={{
-            position: 'sticky',
-            top: 14,
-            left: 'calc(100% - 54px)',
-            zIndex: 10,
-            background: 'rgba(10, 11, 16, 0.85)',
-          }}
         >
-          <X size={18} />
+          <ArrowLeft size={15} />
+          <span>Back</span>
         </button>
 
-        {/* Backdrop Header */}
-        <div
-          style={{
-            position: 'relative',
-            marginTop: -40,
-            minHeight: 280,
-            display: 'flex',
-            alignItems: 'flex-end',
-            padding: '82px 26px 24px',
-            overflow: 'hidden',
-            borderBottom: '1px solid var(--line)',
-          }}
-        >
-          {details?.backdrop_path && (
-            <img
-              src={backdropUrl(details.backdrop_path, 'w1280')}
-              alt=""
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                filter: 'brightness(0.5)',
+        {scrolled && (
+          <div className="detail-topbar-title">
+            <span>{title}</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {scrolled && (
+            <button
+              type="button"
+              className="cta-hero-white"
+              style={{ minHeight: 34, padding: '0 14px', fontSize: '0.82rem' }}
+              onClick={() => {
+                onClose();
+                onPlay(target.id, target.type);
               }}
-            />
+            >
+              <Play size={13} fill="currentColor" />
+              <span>{dict.play}</span>
+            </button>
           )}
-          <div
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ width: 36, minWidth: 36, height: 36, minHeight: 36 }}
+            aria-label={dict.share}
+            onClick={() => onShare(title, target.id, target.type)}
+          >
+            <Share2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ width: 36, minWidth: 36, height: 36, minHeight: 36 }}
+            aria-label={dict.close}
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+
+      {/* Full-Bleed Apple TV+ Hero Stage */}
+      <header className="detail-hero">
+        {details?.backdrop_path && (
+          <img
+            src={backdropUrl(details.backdrop_path, 'w1280')}
+            alt=""
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'linear-gradient(180deg, rgba(12,13,20,0.18) 0%, var(--surface-1) 100%)',
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center top',
+              transformOrigin: 'center top',
+              filter: 'brightness(0.76)',
+              animation: 'pmKenBurns 18s ease-out forwards',
             }}
           />
+        )}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.1) 40%, #000000 100%), linear-gradient(90deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.44) 56%, transparent 100%)',
+          }}
+        />
 
-          <div style={{ position: 'relative', zIndex: 2, width: '100%' }}>
+        <div className="detail-hero-inner">
+          {details?.poster_path && (
+            <img
+              className="detail-hero-poster"
+              src={posterUrl(details.poster_path, 'w500')}
+              alt={title}
+            />
+          )}
+
+          <div style={{ flex: 1, minWidth: 0 }}>
             {details?.tagline && (
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--cyan)', marginBottom: 6 }}>
+              <p
+                style={{
+                  margin: '0 0 8px',
+                  fontFamily: 'var(--font-editorial)',
+                  fontStyle: 'italic',
+                  fontSize: 'clamp(0.98rem, 1.4vw, 1.22rem)',
+                  color: 'var(--ink-2)',
+                }}
+              >
                 {details.tagline}
-              </div>
+              </p>
             )}
 
-            <h2
+            <h1
               style={{
                 margin: 0,
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(2.2rem, 4.8vw, 3.6rem)',
-                letterSpacing: '0.02em',
-                lineHeight: 0.98,
-                color: '#fff',
+                fontWeight: 800,
+                fontSize: 'clamp(2.4rem, 5.4vw, 4.6rem)',
+                letterSpacing: '-0.028em',
+                lineHeight: 1.02,
+                color: '#ffffff',
+                textShadow: '0 10px 32px rgba(0,0,0,0.65)',
               }}
             >
               {title}
-            </h2>
+            </h1>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14 }}>
               {match > 0 && (
-                <span className="meta-pill" style={{ background: 'rgba(16,185,129,0.18)', borderColor: 'rgba(16,185,129,0.34)', color: '#34d399' }}>
+                <span
+                  className="meta-pill"
+                  style={{
+                    background: 'rgba(48, 209, 88, 0.16)',
+                    borderColor: 'rgba(48, 209, 88, 0.34)',
+                    color: '#30D158',
+                  }}
+                >
                   {match}% Match
+                </span>
+              )}
+              {rating && (
+                <span className="meta-pill" style={{ color: '#FFD60A' }}>
+                  <Star size={12} fill="currentColor" /> {rating}
                 </span>
               )}
               {year && <span className="meta-pill">{year}</span>}
@@ -246,6 +395,7 @@ export function DetailModal({
                   {details.number_of_seasons} Season{details.number_of_seasons > 1 ? 's' : ''}
                 </span>
               ) : null}
+              <span className="meta-pill">4K HDR</span>
               {details?.genres?.slice(0, 3).map((g) => (
                 <span key={g.id} className="meta-pill">
                   {g.name}
@@ -253,7 +403,7 @@ export function DetailModal({
               ))}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 22 }}>
               <button
                 type="button"
                 className="cta-hero-white"
@@ -262,7 +412,7 @@ export function DetailModal({
                   onPlay(target.id, target.type);
                 }}
               >
-                <Play size={17} fill="currentColor" />
+                <Play size={18} fill="currentColor" />
                 <span>{dict.play} Free</span>
               </button>
 
@@ -288,254 +438,428 @@ export function DetailModal({
                 {saved ? <Check size={16} /> : <Plus size={16} />}
                 <span>{saved ? 'Saved' : dict.myList}</span>
               </button>
-
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ width: 46, minWidth: 46, height: 46, minHeight: 46 }}
-                aria-label={dict.share}
-                onClick={() => onShare(title, target.id, target.type)}
-              >
-                <Share2 size={16} />
-              </button>
             </div>
           </div>
         </div>
+      </header>
 
-        {/* Body */}
-        <div style={{ padding: '24px 26px 34px', display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {loading && <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading details…</p>}
-          {error && <p style={{ color: '#f87171', margin: 0 }}>{error}</p>}
+      {/* Full-Page Body */}
+      <div className="detail-body">
+        {loading && <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading details…</p>}
+        {error && <p style={{ color: '#FF453A', margin: 0 }}>{error}</p>}
 
-          {details?.overview && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 6 }}>
-                {dict.overview}
+        {/* Editorial Bento Highlight Strip */}
+        {details && (
+          <div className="detail-bento-strip">
+            <div className="detail-bento-card">
+              <svg width="56" height="56" viewBox="0 0 56 56" style={{ flexShrink: 0 }}>
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="4.5"
+                />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={match >= 70 ? '#34D399' : '#F4F4F5'}
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  transform="rotate(-90 28 28)"
+                />
+                <text
+                  x="28"
+                  y="32"
+                  textAnchor="middle"
+                  fill="#ffffff"
+                  fontSize="12"
+                  fontWeight="700"
+                >
+                  {match > 0 ? `${match}%` : '—'}
+                </text>
+              </svg>
+              <div>
+                <div className="bento-kicker">Audience Score</div>
+                <div className="bento-val">{rating ? `★ ${rating} / 10` : 'Unrated'}</div>
               </div>
-              <p style={{ margin: 0, lineHeight: 1.65, color: 'var(--ink-2)' }}>{details.overview}</p>
             </div>
-          )}
 
-          {target.type === 'tv' && details?.seasons && details.seasons.filter((s) => s.season_number > 0).length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>
-                {dict.episodes}
+            {directorNames && (
+              <div className="detail-bento-card">
+                <span className="bento-icon-box">
+                  <Clapperboard size={18} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="bento-kicker">
+                    {target.type === 'tv' ? 'Created By' : 'Directed By'}
+                  </div>
+                  <div className="bento-val" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {directorNames}
+                  </div>
+                </div>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {details.seasons
-                  .filter((s) => s.season_number > 0)
-                  .slice(0, 14)
-                  .map((s) => (
+            )}
+
+            <div className="detail-bento-card">
+              <span className="bento-icon-box">
+                <Sparkles size={18} />
+              </span>
+              <div>
+                <div className="bento-kicker">Format &amp; Length</div>
+                <div className="bento-val">
+                  4K HDR
+                  {details.runtime
+                    ? ` · ${details.runtime} min`
+                    : details.number_of_episodes
+                    ? ` · ${details.number_of_episodes} eps`
+                    : ''}
+                </div>
+              </div>
+            </div>
+
+            <div className="detail-bento-card">
+              <span className="bento-icon-box">
+                <Tv size={18} />
+              </span>
+              <div style={{ minWidth: 0 }}>
+                <div className="bento-kicker">
+                  {target.type === 'movie' && (details.revenue || details.budget)
+                    ? 'Box Office'
+                    : 'Studio'}
+                </div>
+                <div className="bento-val" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {target.type === 'movie' && details.revenue
+                    ? formatMoney(details.revenue)
+                    : target.type === 'movie' && details.budget
+                    ? `Budget ${formatMoney(details.budget)}`
+                    : studiosText || details.status || 'ProofyMax Original'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Overview & Apple TV+ Info Spec Card */}
+        {details && (
+          <div className="detail-overview-grid">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+              {details.overview && (
+                <div>
+                  <div className="detail-section-label">About</div>
+                  <p style={{ margin: 0, fontSize: '1.08rem', lineHeight: 1.74, color: 'var(--ink-2)' }}>
+                    {details.overview}
+                  </p>
+                </div>
+              )}
+
+              {keywordList.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {keywordList.map((kw) => (
                     <button
-                      key={s.id}
+                      key={kw.id}
                       type="button"
                       className="filter-chip"
                       onClick={() => {
                         onClose();
-                        onPlay(target.id, 'tv', { season: s.season_number, episode: 1 });
+                        onSearchKeyword(kw.name);
                       }}
                     >
-                      <span>{s.name || `${dict.season} ${s.season_number}`}</span>
-                      {s.episode_count ? (
-                        <span style={{ fontFamily: 'var(--font-mono)', opacity: 0.65 }}>({s.episode_count})</span>
-                      ) : null}
+                      #{kw.name}
                     </button>
                   ))}
-              </div>
-            </div>
-          )}
-
-          {target.type === 'movie' && ((details?.budget || 0) > 0 || (details?.revenue || 0) > 0) && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>
-                {dict.boxOffice}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-                <div className="surface-panel" style={{ padding: 13, background: 'var(--surface-2)' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)', fontFamily: 'var(--font-mono)' }}>{dict.budget}</div>
-                  <div style={{ fontSize: '1.12rem', fontWeight: 700, marginTop: 3 }}>{formatMoney(details?.budget)}</div>
-                </div>
-                <div className="surface-panel" style={{ padding: 13, background: 'var(--surface-2)' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)', fontFamily: 'var(--font-mono)' }}>{dict.worldwide}</div>
-                  <div style={{ fontSize: '1.12rem', fontWeight: 700, marginTop: 3 }}>{formatMoney(details?.revenue)}</div>
-                </div>
-                {details?.budget && details?.revenue ? (
-                  <div className="surface-panel" style={{ padding: 13, background: 'var(--surface-2)' }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)', fontFamily: 'var(--font-mono)' }}>{dict.profit}</div>
-                    <div
-                      style={{
-                        fontSize: '1.12rem',
-                        fontWeight: 700,
-                        marginTop: 3,
-                        color: details.revenue - details.budget >= 0 ? 'var(--ok)' : '#f87171',
-                      }}
-                    >
-                      {details.revenue - details.budget >= 0 ? '+' : ''}
-                      {formatMoney(Math.abs(details.revenue - details.budget))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          )}
-
-          {castList.length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>
-                {dict.cast}
-              </div>
-              <div className="scrollbar-hide" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4 }}>
-                {castList.map((member) => (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => handleOpenActor(member)}
-                    style={{ flex: '0 0 96px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}
-                  >
-                    <div
-                      style={{
-                        width: 78,
-                        height: 78,
-                        borderRadius: '50%',
-                        overflow: 'hidden',
-                        background: 'var(--surface-2)',
-                        border: '2px solid rgba(255,255,255,0.12)',
-                        display: 'grid',
-                        placeItems: 'center',
-                      }}
-                    >
-                      {member.profile_path ? (
-                        <img src={posterUrl(member.profile_path, 'w185')} alt={member.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <User size={24} style={{ color: 'var(--ink-3)' }} />
-                      )}
-                    </div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff', lineHeight: 1.2 }}>{member.name}</div>
-                    {member.character && (
-                      <div style={{ fontSize: '0.7rem', color: 'var(--ink-3)', lineHeight: 1.2 }}>{member.character}</div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeActor && (
-            <div className="surface-panel" style={{ padding: 16, background: 'var(--surface-2)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', letterSpacing: '0.02em' }}>
-                  {activeActor.member.name} — Credits
-                </strong>
-                <button type="button" className="icon-btn" style={{ width: 32, minWidth: 32, height: 32, minHeight: 32 }} onClick={() => setActiveActor(null)}>
-                  <X size={15} />
-                </button>
-              </div>
-              {activeActor.loading ? (
-                <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading filmography…</p>
-              ) : (
-                <div className="scrollbar-hide" style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
-                  {activeActor.credits.map((c) => {
-                    const cType = getType(c);
-                    return (
-                      <button
-                        key={`${cType}_${c.id}`}
-                        type="button"
-                        onClick={() => onOpenDetails(c.id, cType)}
-                        style={{ flex: '0 0 106px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 5 }}
-                      >
-                        <img
-                          src={posterUrl(c.poster_path, 'w185')}
-                          alt={getTitle(c)}
-                          style={{ width: 106, height: 156, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }}
-                        />
-                        <span style={{ fontSize: '0.76rem', color: '#fff', lineHeight: 1.2 }}>{getTitle(c)}</span>
-                      </button>
-                    );
-                  })}
                 </div>
               )}
             </div>
-          )}
 
-          {keywordList.length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>
-                {dict.keywords}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                {keywordList.map((kw) => (
+            <aside className="detail-info-card" aria-label="Information">
+              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff' }}>Information</div>
+              {year && (
+                <div className="detail-info-row">
+                  <span style={{ color: 'var(--ink-3)' }}>Released</span>
+                  <span style={{ color: '#ffffff', fontWeight: 600 }}>{year}</span>
+                </div>
+              )}
+              {details.status && (
+                <div className="detail-info-row">
+                  <span style={{ color: 'var(--ink-3)' }}>Status</span>
+                  <span style={{ color: '#ffffff', fontWeight: 600 }}>{details.status}</span>
+                </div>
+              )}
+              {languagesText && (
+                <div className="detail-info-row">
+                  <span style={{ color: 'var(--ink-3)' }}>Languages</span>
+                  <span style={{ color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{languagesText}</span>
+                </div>
+              )}
+              {studiosText && (
+                <div className="detail-info-row">
+                  <span style={{ color: 'var(--ink-3)' }}>Studio</span>
+                  <span style={{ color: '#ffffff', fontWeight: 600, textAlign: 'right' }}>{studiosText}</span>
+                </div>
+              )}
+              {target.type === 'movie' && ((details.budget || 0) > 0 || (details.revenue || 0) > 0) && (
+                <>
+                  <div className="detail-info-row">
+                    <span style={{ color: 'var(--ink-3)' }}>{dict.budget}</span>
+                    <span style={{ color: '#ffffff', fontWeight: 600 }}>{formatMoney(details.budget)}</span>
+                  </div>
+                  <div className="detail-info-row">
+                    <span style={{ color: 'var(--ink-3)' }}>{dict.worldwide}</span>
+                    <span style={{ color: '#ffffff', fontWeight: 600 }}>{formatMoney(details.revenue)}</span>
+                  </div>
+                  {details.budget && details.revenue ? (
+                    <div className="detail-info-row">
+                      <span style={{ color: 'var(--ink-3)' }}>{dict.profit}</span>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: details.revenue - details.budget >= 0 ? 'var(--ok)' : '#FF453A',
+                        }}
+                      >
+                        {details.revenue - details.budget >= 0 ? '+' : '-'}
+                        {formatMoney(Math.abs(details.revenue - details.budget))}
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </aside>
+          </div>
+        )}
+
+        {/* Inline TV Seasons & Episodes Shelf */}
+        {target.type === 'tv' && validSeasons.length > 0 && (
+          <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+              <div className="detail-section-label" style={{ marginBottom: 0 }}>{dict.episodes}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {validSeasons.map((s) => (
                   <button
-                    key={kw.id}
+                    key={s.id}
                     type="button"
-                    className="filter-chip"
-                    onClick={() => {
-                      onClose();
-                      onSearchKeyword(kw.name);
-                    }}
+                    className={`filter-chip${activeSeason === s.season_number ? ' active' : ''}`}
+                    style={{ minHeight: 38, padding: '0 16px' }}
+                    onClick={() => setActiveSeason(s.season_number)}
                   >
-                    #{kw.name}
+                    <span>{s.name || `${dict.season} ${s.season_number}`}</span>
+                    {s.episode_count ? (
+                      <span style={{ fontFamily: 'var(--font-mono)', opacity: 0.72 }}>({s.episode_count})</span>
+                    ) : null}
                   </button>
                 ))}
               </div>
             </div>
-          )}
 
-          {reviewsList.length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>
-                {dict.reviews}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {reviewsList.map((rev) => (
-                  <div key={rev.id} className="surface-panel" style={{ padding: 14, background: 'var(--surface-2)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: '0.84rem' }}>
-                      <strong>{rev.author}</strong>
-                      {rev.author_details?.rating ? (
-                        <span style={{ color: 'var(--gold)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Star size={12} fill="currentColor" /> {rev.author_details.rating}/10
-                        </span>
-                      ) : null}
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--ink-2)', lineHeight: 1.55, maxHeight: 108, overflow: 'hidden' }}>
-                      {rev.content}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {similarList.length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>
-                {dict.similar}
-              </div>
-              <div className="scrollbar-hide" style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
-                {similarList.map((sim) => {
-                  const sType = sim.media_type === 'tv' ? 'tv' : target.type;
-                  if (!sim.poster_path) return null;
+            {loadingSeason ? (
+              <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading Season {activeSeason} episodes…</p>
+            ) : (
+              <div className="episodes-grid">
+                {seasonEpisodes.map((ep) => {
+                  const isUnreleased = Boolean(ep.air_date && ep.air_date > todayIso);
                   return (
                     <button
-                      key={sim.id}
+                      key={ep.id}
                       type="button"
-                      onClick={() => onOpenDetails(sim.id, sType)}
-                      style={{ flex: '0 0 116px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 5 }}
+                      className="episode-card"
+                      style={isUnreleased ? { opacity: 0.7 } : undefined}
+                      onClick={() => {
+                        onClose();
+                        onPlay(target.id, 'tv', { season: activeSeason, episode: ep.episode_number });
+                      }}
                     >
-                      <img
-                        src={posterUrl(sim.poster_path, 'w185')}
-                        alt={getTitle(sim)}
-                        style={{ width: 116, height: 170, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }}
-                      />
-                      <span style={{ fontSize: '0.78rem', color: '#fff', lineHeight: 1.25 }}>{getTitle(sim)}</span>
+                      <div className="episode-thumb">
+                        {ep.still_path ? (
+                          <img src={stillUrl(ep.still_path, 'w342')} alt={ep.name} loading="lazy" />
+                        ) : (
+                          <div className="poster-fallback">Episode {ep.episode_number}</div>
+                        )}
+                        <span className="mini-tag" style={{ position: 'absolute', bottom: 8, left: 8 }}>
+                          E{String(ep.episode_number).padStart(2, '0')}
+                          {ep.runtime ? ` · ${ep.runtime}m` : ''}
+                        </span>
+                        {isUnreleased && (
+                          <span
+                            className="mini-tag"
+                            style={{
+                              position: 'absolute',
+                              top: 8,
+                              right: 8,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              background: 'rgba(244, 244, 245, 0.92)',
+                              color: '#09090b',
+                            }}
+                          >
+                            <Calendar size={10} />
+                            Soon · {ep.air_date}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
+                          {ep.episode_number}. {ep.name}
+                        </strong>
+                        {ep.overview && (
+                          <span
+                            style={{
+                              fontSize: '0.8rem',
+                              color: 'var(--ink-3)',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {ep.overview}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Cast & Crew — Apple TV+ Portrait Tiles */}
+        {castList.length > 0 && (
+          <div>
+            <div className="detail-section-label">{dict.cast}</div>
+            <div className="scrollbar-hide" style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 6 }}>
+              {castList.map((member) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  className="cast-portrait-card"
+                  onClick={() => handleOpenActor(member)}
+                >
+                  {member.profile_path ? (
+                    <img src={posterUrl(member.profile_path, 'w342')} alt={member.name} loading="lazy" />
+                  ) : (
+                    <div className="poster-fallback">
+                      <User size={28} />
+                    </div>
+                  )}
+                  <div className="cast-portrait-scrim" />
+                  <div className="cast-portrait-meta">
+                    <div className="cast-portrait-name">{member.name}</div>
+                    {member.character && <div className="cast-portrait-role">{member.character}</div>}
+                  </div>
+                </button>
+              ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {activeActor && (
+          <div className="surface-panel" style={{ padding: 20, borderRadius: 22, background: 'var(--surface-1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', fontWeight: 700 }}>
+                {activeActor.member.name} — Credits
+              </strong>
+              <button type="button" className="icon-btn" style={{ width: 34, minWidth: 34, height: 34, minHeight: 34 }} onClick={() => setActiveActor(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            {activeActor.loading ? (
+              <p style={{ color: 'var(--ink-3)', margin: 0 }}>Loading filmography…</p>
+            ) : (
+              <div className="scrollbar-hide" style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6 }}>
+                {activeActor.credits.map((c) => {
+                  const cType = getType(c);
+                  return (
+                    <button
+                      key={`${cType}_${c.id}`}
+                      type="button"
+                      onClick={() => onOpenDetails(c.id, cType)}
+                      style={{ flex: '0 0 144px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 7 }}
+                    >
+                      <img
+                        src={posterUrl(c.poster_path, 'w342')}
+                        alt={getTitle(c)}
+                        style={{ width: 144, height: 216, objectFit: 'cover', borderRadius: 14, border: '1px solid var(--line)' }}
+                      />
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff', lineHeight: 1.25 }}>{getTitle(c)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Reviews */}
+        {reviewsList.length > 0 && (
+          <div>
+            <div className="detail-section-label">{dict.reviews}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+              {reviewsList.map((rev) => (
+                <div key={rev.id} className="surface-panel" style={{ padding: 18, borderRadius: 20, background: 'var(--surface-1)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: '0.9rem' }}>
+                    <strong>{rev.author}</strong>
+                    {rev.author_details?.rating ? (
+                      <span style={{ color: 'var(--gold)', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                        <Star size={13} fill="currentColor" /> {rev.author_details.rating}/10
+                      </span>
+                    ) : null}
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-2)', lineHeight: 1.6, maxHeight: 120, overflow: 'hidden' }}>
+                    {rev.content}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* More Like This */}
+        {similarList.length > 0 && (
+          <div>
+            <div className="detail-section-label">{dict.similar}</div>
+            <div className="scrollbar-hide" style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 8 }}>
+              {similarList.map((sim) => {
+                const sType = sim.media_type === 'tv' ? 'tv' : target.type;
+                if (!sim.poster_path) return null;
+                return (
+                  <button
+                    key={sim.id}
+                    type="button"
+                    onClick={() => onOpenDetails(sim.id, sType)}
+                    style={{ flex: '0 0 168px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <img
+                      src={posterUrl(sim.poster_path, 'w342')}
+                      alt={getTitle(sim)}
+                      style={{
+                        width: 168,
+                        height: 252,
+                        objectFit: 'cover',
+                        borderRadius: 16,
+                        border: '1px solid var(--line)',
+                        boxShadow: '0 10px 26px rgba(0,0,0,0.5)',
+                      }}
+                    />
+                    <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#ffffff', lineHeight: 1.28 }}>
+                      {getTitle(sim)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* Trailer Lightbox */}
       {trailerOpen && trailerKey && (
         <div
           className="modal-backdrop"
@@ -545,12 +869,12 @@ export function DetailModal({
             setTrailerOpen(false);
           }}
         >
-          <div className="surface-panel" style={{ width: 'min(920px, 100%)', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
+          <div className="surface-panel" style={{ width: 'min(980px, 100%)', borderRadius: 20, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
               <span style={{ fontWeight: 600 }}>
                 {title} — {dict.trailer}
               </span>
-              <button type="button" className="icon-btn" style={{ width: 32, minWidth: 32, height: 32, minHeight: 32 }} onClick={() => setTrailerOpen(false)}>
+              <button type="button" className="icon-btn" style={{ width: 34, minWidth: 34, height: 34, minHeight: 34 }} onClick={() => setTrailerOpen(false)}>
                 <X size={16} />
               </button>
             </div>
